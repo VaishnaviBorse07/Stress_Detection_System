@@ -1,0 +1,29 @@
+import pandas as pd
+from sklearn.preprocessing import StandardScaler, LabelEncoder
+import joblib
+
+def load_dataset(path):
+
+    data = pd.read_csv(path)
+
+    # Data already has correct column names from CSV header
+    # Columns: Age, SleepHours, ScreenTime, Steps, HeartRate, WorkHours, Caffeine, Exercise, StressLevel
+
+    return data
+
+
+def preprocess_data(data):
+
+    X = data.drop("StressLevel", axis=1)
+    y = data["StressLevel"]
+
+    scaler = StandardScaler()
+    X_scaled = scaler.fit_transform(X)
+
+    label_encoder = LabelEncoder()
+    y_encoded = label_encoder.fit_transform(y)
+
+    joblib.dump(scaler, "models/scaler.pkl")
+    joblib.dump(label_encoder, "models/label_encoder.pkl")
+
+    return X_scaled, y_encoded

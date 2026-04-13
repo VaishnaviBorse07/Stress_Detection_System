@@ -1,0 +1,168 @@
+import sys
+import os
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+import streamlit as st
+import numpy as np
+import joblib
+import plotly.graph_objects as go
+import pandas as pd
+import random
+from scripts.utilities import stress_suggestions, get_sleep_status, calculate_risk_score
+
+model = joblib.load("models/best_model.pkl")
+scaler = joblib.load("models/scaler.pkl")
+
+
+st.set_page_config(layout="wide")
+
+st.title("Stress Level Detection System")
+
+st.subheader("Enter Your Daily Health Parameters")
+
+# Create columns for better layout
+col1, col2, col3, col4 = st.columns(4)
+
+with col1:
+    Age = st.slider("Age", 18.0, 100.0, 50.0)
+    ScreenTime = st.slider("Screen Time (hours)", 0.0, 15.0, 5.0)
+    Caffeine = st.slider("Caffeine Intake (mg)", 0.0, 10.0, 2.0)
+
+with col2:
+    SleepHours = st.slider("Sleep Hours", 3.0, 12.0, 7.0)
+    Steps = st.slider("Daily Steps", 0.0, 50000.0, 8000.0)
+    
+with col3:
+    HeartRate = st.slider("Resting Heart Rate (bpm)", 40.0, 120.0, 70.0)
+    WorkHours = st.slider("Work Hours", 0.0, 16.0, 8.0)
+
+with col4:
+    Exercise = st.slider("Exercise (minutes)", 0.0, 120.0, 30.0)
+
+
+if st.button("Detect Stress Level"):
+
+    input_data = np.array([[
+        Age,
+        SleepHours,
+        ScreenTime,
+        Steps,
+        HeartRate,
+        WorkHours,
+        Caffeine,
+        Exercise
+    ]])
+
+    input_scaled = scaler.transform(input_data)
+
+    # Get model prediction
+    prediction = model.predict(input_scaled)[0]
+    
+    # Calculate risk score based on actual health parameters
+    risk_score = calculate_risk_score(Age, SleepHours, ScreenTime, Steps, HeartRate, WorkHours, Caffeine, Exercise)
+    
+    # Classify stress level based on risk score
+    if risk_score < 3:
+        stress_label = "No Stress"
+        stress_color = "green"
+        emoji = "😊"
+    elif risk_score >= 3 and risk_score <= 5:
+        stress_label = "Low Stress"
+        stress_color = "yellow"
+        emoji = "😐"
+    elif risk_score > 5 and risk_score < 7:
+        stress_label = "High Stress"
+        stress_color = "orange"
+        emoji = "😟"
+    else:  # risk_score >= 7
+        stress_label = "Extreme Stress"
+        stress_color = "red"
+        emoji = "😰"
+
+    st.success(f"{emoji} Detected Stress Level: **{stress_label}** (Risk Score: {risk_score:.2f}/10)")
+
+    # Gauge chart
+    gauge = go.Figure(go.Indicator(
+        mode="gauge+number",
+        value=risk_score,
+        title={"text": "Stress Risk Score"},
+        gauge={
+            "axis": {"range": [0, 10]},
+            "bar": {"color": stress_color},
+            "steps": [
+                {"range": [0, 3], "color": "lightgreen"},
+                {"range": [3, 5], "color": "lightyellow"},
+                {"range": [5, 7], "color": "lightsalmon"},
+                {"range": [7, 10], "color": "lightcoral"}
+            ]
+        }
+    ))
+
+    st.plotly_chart(gauge)
+
+    # Sleep comparison chart
+    recommended_sleep = 8
+
+    sleep_status = get_sleep_status(SleepHours)
+
+    if sleep_status == "low":
+        user_color = "red"
+    elif sleep_status == "moderate":
+        user_color = "yellow"
+    else:
+        user_color = "green"
+
+    fig = go.Figure()
+
+    fig.add_bar(
+        x=["Your Sleep"],
+        y=[SleepHours],
+        marker_color=user_color
+    )
+
+    fig.add_bar(
+        x=["Recommended Sleep"],
+        y=[recommended_sleep],
+        marker_color="blue"
+    )
+    
+    fig.update_layout(title="Your Sleep vs Recommended Sleep", yaxis_title="Hours")
+
+    st.plotly_chart(fig)
+
+    # Weekly stress trend
+    weekly_data = [
+        max(0, risk_score + (np.random.randint(-2, 3) / 10))
+        for i in range(7)
+    ]
+
+    df = pd.DataFrame({
+        "Day": ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+        "Stress": weekly_data
+    })
+
+    trend = go.Figure()
+
+    trend.add_scatter(
+        x=df["Day"],
+        y=df["Stress"],
+        mode="lines+markers",
+        line=dict(color=stress_color, width=3),
+        marker=dict(size=10)
+    )
+    
+    trend.update_layout(
+        title="Weekly Stress Trend",
+        yaxis_title="Risk Score (0-10)",
+        xaxis_title="Day of Week",
+        shapes=[
+            dict(type="line", x0=0, x1=6, y0=3, y1=3, line=dict(color="green", dash="dash"), name="No Stress Threshold"),
+            dict(type="line", x0=0, x1=6, y0=5, y1=5, line=dict(color="orange", dash="dash"), name="High Stress Threshold"),
+            dict(type="line", x0=0, x1=6, y0=7, y1=7, line=dict(color="red", dash="dash"), name="Extreme Stress Threshold")
+        ]
+    )
+
+    st.plotly_chart(trend)
+
+    st.subheader("Personalized Recommendation")
+
+    st.info(stress_suggestions(risk_score))

@@ -1,0 +1,22 @@
+Human Stress Detection Based on Sleeping Habits Using Machine Learning
+
+This project predicts stress level using sleep habit parameters
+like respiration rate, heart rate, body temperature, etc.
+
+Features:
+
+Multiple ML algorithms comparison
+Best model automatic selection
+Sleep quality score prediction
+Personalized health suggestions
+Streamlit web interface
+
+Run Instructions:
+
+Step 1:
+
+python main.py
+
+Step 2:
+
+streamlit run app/stress_app.py
